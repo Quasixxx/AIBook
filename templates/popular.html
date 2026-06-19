@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIBook — Популярные книги</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Brand Logo — link back to home -->
+    <a href="/" class="brand-logo">
+        <div class="brand-icon">
+            <span class="brand-icon-emoji">🤖</span>
+            <span class="brand-icon-book"></span>
+        </div>
+        <span class="brand-text">AI<span>Book</span></span>
+    </a>
+
+    <main class="container">
+        <!-- Page Header -->
+        <div class="popular-header">
+            <div>
+                <h1 class="popular-title">
+                    <span>🔥</span>
+                    <span data-i18n="popular_title">Популярные книги</span>
+                </h1>
+                <p class="popular-subtitle" data-i18n="popular_subtitle">Бестселлеры и самые читаемые произведения по мнению читателей</p>
+            </div>
+            <a href="/" class="btn-back">
+                <span>←</span>
+                <span data-i18n="back_home">На главную</span>
+            </a>
+        </div>
+
+        <!-- Genre Filter -->
+        <div class="suggestions-area" style="margin-bottom: 30px;">
+            <div class="sug-header" style="background: rgba(20,20,35,0.5); padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border);">
+                <span class="filter-label" data-i18n="filter_by_genre">Фильтр по жанру:</span>
+                <button type="button" class="sug-toggle" onclick="toggleFilters()">
+                    <span id="filterArrow" style="display:inline-block; transition: 0.3s">▾</span>
+                    <span id="filterBtnText">Скрыть</span>
+                </button>
+            </div>
+            <div class="collapsible-content open" id="popularFilters" style="background: rgba(20,20,35,0.3); border-radius: 0 0 14px 14px; border: 1px solid var(--border); border-top: none;">
+                <div class="collapsible-inner" style="padding: 15px;">
+                    <span class="chip filter-chip active" onclick="filterGenre('all', this)">Все</span>
+                    {% for g in genres %}
+                    <span class="chip filter-chip" onclick="filterGenre('{{ g.id }}', this)">{{ g.icon }} {{ g.name }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Books Grid -->
+        <div class="results-grid" id="booksGrid">
+            <!-- Книги загрузятся через JS -->
+        </div>
+
+        <div id="pagination" class="pagination"></div>
+    </main>
+
+    <script>
+    let currentGenre = 'all';
+    let filtersOpen = true;
+
+    function toggleFilters() {
+        filtersOpen = !filtersOpen;
+        const el = document.getElementById('popularFilters');
+        el.classList.toggle('open', filtersOpen);
+        document.getElementById('filterArrow').style.transform = filtersOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
+        document.getElementById('filterBtnText').textContent = filtersOpen ? (window.currentLang === 'en' ? 'Hide' : 'Скрыть') : (window.currentLang === 'en' ? 'Show' : 'Показать');
+    }
+    
+    // Initial load
+    document.addEventListener('DOMContentLoaded', () => filterGenre('all'));
+
+    async function filterGenre(genreId, chip, page = 1) {
+        currentGenre = genreId;
+        document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        if (chip) chip.classList.add('active');
+        else {
+            // Find chip by genreId if not provided
+            const allChips = document.querySelectorAll('.filter-chip');
+            allChips.forEach(c => {
+               if(c.getAttribute('onclick').includes("'"+genreId+"'")) c.classList.add('active');
+            });
+        }
+
+        const grid = document.getElementById('booksGrid');
+        const pagin = document.getElementById('pagination');
+        grid.innerHTML = '<div class="empty-state"><h3>Загружаю...</h3></div>';
+
+        try {
+            const response = await fetch(`/api/popular?genre=${encodeURIComponent(genreId)}&page=${page}`);
+            const data = await response.json();
+            renderBooks(data.books || []);
+            renderPagination(data.page, data.total_pages);
+        } catch (error) {
+            grid.innerHTML = '<h3>Ошибка</h3>';
+        }
+    }
+
+    function renderBooks(books) {
+        const grid = document.getElementById('booksGrid');
+        grid.innerHTML = books.map((book, index) => {
+            const genreBadges = (book.genres || []).map(g => 
+                `<span class="book-genre-badge">${g.icon} ${g.name}</span>`
+            ).join(' ');
+
+            const pagesBadge = book.page_count ? `<div class="book-pages-badge">📄 ${book.page_count} стр.</div>` : '';
+
+            return `
+            <div class="book-card" style="animation-delay:${index * 0.02}s">
+                <div class="book-cover-wrap">
+                    <img src="${book.cover}" class="book-cover" onerror="this.style.display='none'; this.parentElement.querySelector('.book-fallback').style.display='flex';">
+                    <div class="book-fallback"><span class="book-letter">${book.title[0]}</span></div>
+                    <div class="book-rating-badge">⭐ ${book.rating}</div>
+                    <div class="book-voters-badge">🔥 ${formatNumber(book.voters)}</div>
+                    ${pagesBadge}
+                </div>
+                <div class="book-info">
+                    <h3 class="book-title-text">${escapeHtml(book.title)}</h3>
+                    <p class="book-author-text">✍️ ${escapeHtml(book.author)}</p>
+                    <div class="book-genres-list">${genreBadges}</div>
+                    <p class="book-desc">${escapeHtml(book.description)}</p>
+                    <div class="book-footer">
+                        <a href="https://openlibrary.org/search?q=${encodeURIComponent(book.title+' '+book.author)}" target="_blank" class="btn-read">📖 Читать</a>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderPagination(page, totalPages) {
+        const pagin = document.getElementById('pagination');
+        if (totalPages <= 1) { pagin.innerHTML = ''; return; }
+        
+        pagin.innerHTML = `
+            <button class="page-btn" ${page === 1 ? 'disabled' : ''} onclick="window.scrollTo(0,0); filterGenre('${currentGenre}', null, ${page - 1})">←</button>
+            <div class="pagination-info">
+                Страница ${page} из ${totalPages}
+            </div>
+            <button class="page-btn" ${page === totalPages ? 'disabled' : ''} onclick="window.scrollTo(0,0); filterGenre('${currentGenre}', null, ${page + 1})">→</button>
+        `;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatNumber(value) {
+        return Number(value || 0).toLocaleString('ru-RU');
+    }
+
+    // Simple language toggle for popular page
+    const translations = {
+        ru: {
+            popular_title: "Популярные книги",
+            popular_subtitle: "Бестселлеры и самые читаемые произведения по мнению читателей",
+            back_home: "На главную",
+            filter_by_genre: "Фильтр по жанру:",
+            read_book: "Читать книгу"
+        },
+        en: {
+            popular_title: "Popular Books",
+            popular_subtitle: "Bestsellers and most-read works according to readers",
+            back_home: "Back home",
+            filter_by_genre: "Filter by genre:",
+            read_book: "Read Book"
+        }
+    };
+
+    function switchLang(lang) {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (translations[lang] && translations[lang][key]) {
+                el.textContent = translations[lang][key];
+            }
+        });
+        // Update back button icon based on language
+        const backBtn = document.querySelector('.btn-back span:first-child');
+        if (backBtn) backBtn.textContent = lang === 'ru' ? '←' : '←';
+    }
+    </script>
+</body>
+</html>

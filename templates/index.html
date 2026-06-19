@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIBook — Умный подбор книг</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Brand Logo -->
+    <a href="/" class="brand-logo">
+        <div class="brand-icon">
+            <span class="brand-icon-emoji">🤖</span>
+            <span class="brand-icon-book">📖</span>
+        </div>
+        <span class="brand-text">AI<span>Book</span></span>
+    </a>
+
+    <!-- Language Switcher -->
+    <div class="lang-switcher">
+        <button class="lang-btn active" data-lang="ru" onclick="switchLang('ru')">🇷🇺 Рус</button>
+        <button class="lang-btn" data-lang="en" onclick="switchLang('en')">🇬🇧 Eng</button>
+    </div>
+
+    <main class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-badge">
+                <span>⭐</span>
+                <span data-i18n="badge">Рекомендации на основе ИИ</span>
+                <span>⭐</span>
+            </div>
+            <h1 class="header-title">AI<span>Book</span></h1>
+            <p class="header-tagline" data-i18n="tagline">Искусственный интеллект подберёт книги специально для вас</p>
+            <a href="/popular" class="btn-popular" target="_blank">
+                <span>🔥</span>
+                <span data-i18n="popular_window">Популярные книги</span>
+            </a>
+        </header>
+
+        <!-- Search Form -->
+        <div class="search-card">
+            <div class="card-title">
+                <span>✨</span>
+                <span data-i18n="form_title">Расскажите о своих предпочтениях</span>
+            </div>
+
+            <form id="searchForm">
+                <!-- Title Search -->
+                <div class="form-group-full">
+                    <label class="form-label">
+                        <span class="label-icon">🔍</span>
+                        <span data-i18n="title_label">Название книги</span>
+                    </label>
+                    <input type="text" id="title" name="title"
+                           data-i18n-placeholder="title_placeholder"
+                           placeholder="Например: Властелин Колец..."
+                           class="form-input form-input-lg">
+                </div>
+
+                <div class="form-row">
+                    <!-- Genre -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <span class="label-icon">🏷️</span>
+                            <span data-i18n="genre_label">Любимый жанр</span>
+                        </label>
+                        <input type="text" id="genre" name="genre"
+                               data-i18n-placeholder="genre_placeholder"
+                               placeholder="Например: фэнтези..."
+                               class="form-input">
+                        <div class="suggestions-area">
+                            <div class="sug-header">
+                                <span class="sug-title" data-i18n="popular_genres">Популярные жанры</span>
+                                <button type="button" class="sug-toggle" onclick="toggleGenres()">
+                                    <span id="genreArrow">▾</span>
+                                    <span id="genreBtnText" data-i18n="show_btn">Показать</span>
+                                </button>
+                            </div>
+                            <div class="collapsible-content" id="genreChips">
+                                <div class="collapsible-inner">
+                                    {% for g in genres %}
+                                    <span class="chip" onclick="selectGenre('{{ g.name }}', '{{ g.en }}')">{{ g.icon }} {{ g.name }}</span>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Author -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <span class="label-icon">✍️</span>
+                            <span data-i18n="author_label">Любимый автор</span>
+                        </label>
+                        <input type="text" id="author" name="author"
+                               data-i18n-placeholder="author_placeholder"
+                               placeholder="Например: Стивен Кинг..."
+                               class="form-input">
+                        <div class="suggestions-area">
+                            <div class="sug-header">
+                                <span class="sug-title" data-i18n="popular_authors">Популярные авторы</span>
+                                <button type="button" class="sug-toggle" onclick="toggleAuthors()">
+                                    <span id="authorArrow">▾</span>
+                                    <span id="authorBtnText" data-i18n="show_btn">Показать</span>
+                                </button>
+                            </div>
+                            <div class="collapsible-content" id="authorChips">
+                                <div class="collapsible-inner">
+                                    {% for a in authors %}
+                                    <span class="chip" onclick="selectAuthor('{{ a.name }}', '{{ a.en }}')">{{ a.name }}</span>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <!-- Language -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <span class="label-icon">🌐</span>
+                            <span data-i18n="language_label">Язык книги</span>
+                        </label>
+                        <select id="book_language" class="form-select">
+                            <option value="any" data-i18n="lang_any">Не важно</option>
+                            <option value="russian" data-i18n="lang_ru">🇷🇺 Русский</option>
+                            <option value="english" data-i18n="lang_en">🇬🇧 Английский</option>
+                        </select>
+                    </div>
+
+                    <!-- Age -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <span class="label-icon"></span>
+                            <span data-i18n="age_label">Возрастная категория</span>
+                        </label>
+                        <select id="age" class="form-select">
+                            <option value="any" data-i18n="age_any">Не важно</option>
+                            <option value="children" data-i18n="age_child">Детская</option>
+                            <option value="adult" data-i18n="age_adult">Взрослая</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <!-- Length -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <span class="label-icon">📐</span>
+                            <span data-i18n="length_label" style="opacity: 0.5;">длина книги</span>
+                        </label>
+                        <select id="length" class="form-select">
+                            <option value="any" data-i18n="len_any">Не важно</option>
+                            <option value="short" data-i18n="len_short">Короткая</option>
+                            <option value="medium" data-i18n="len_medium">Средняя</option>
+                            <option value="long" data-i18n="len_long">Длинная</option>
+                        </select>
+                    </div>
+
+                    <!-- Year -->
+                    <div class="form-group">
+                        <label class="form-label">
+                            <span class="label-icon">🗓️</span>
+                            <span data-i18n="year_label" style="opacity: 0.5;">год издания</span>
+                        </label>
+                        <select id="year" class="form-select">
+                            <option value="any" data-i18n="year_any">Не важно</option>
+                            <option value="2020">2020+</option>
+                            <option value="2010">2010-2019</option>
+                            <option value="2000">2000-2009</option>
+                            <option value="old">До 2000</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Interests -->
+                <div class="form-group-full">
+                    <label class="form-label">
+                        <span class="label-icon">💡</span>
+                        <span data-i18n="interests_label">Ваши интересы</span>
+                    </label>
+                    <textarea id="interests" rows="3"
+                              data-i18n-placeholder="interests_placeholder"
+                              placeholder="Например: хочу что-то похожее на Ведьмака..."
+                              class="form-textarea"></textarea>
+                    <div class="input-hint">
+                        <span>💡</span>
+                        <span data-i18n="interests_hint">Опишите сюжет или атмосферу, и ИИ найдет подходящее</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-submit" id="submitBtn">
+                    <span id="submitIcon">🤖</span>
+                    <span data-i18n="submit_btn">Подобрать книги</span>
+                    <span>→</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Results -->
+        <div id="results" class="results-area"></div>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div class="overlay" id="overlay" style="display:none">
+        <div class="overlay-card">
+            <div class="overlay-icon">🤖</div>
+            <h3 data-i18n="ai_analysis">AI Анализ данных</h3>
+            <div class="overlay-json" id="jsonTree">
+                <div class="json-line"><span class="j-bracket">{</span></div>
+                <div class="json-line indent"><span class="j-key">"status"</span>: <span class="j-str" id="jsonStatus">"инициализация"</span>,</div>
+                <div class="json-line indent"><span class="j-key">"progress"</span>: <span class="j-num" id="jsonProgress">0</span>%,</div>
+                <div class="json-line indent"><span class="j-key">"current_step"</span>: <span class="j-str" id="jsonStep">"Запуск системы"</span>,</div>
+                <div class="json-line indent"><span class="j-key">"confidence"</span>: <span class="j-num" id="jsonConfidence">0.00</span></div>
+                <div class="json-line"><span class="j-bracket">}</span></div>
+            </div>
+            <div class="overlay-bar"><div class="overlay-bar-fill" id="jsonProgressBar"></div></div>
+            <div class="overlay-steps">
+                <div class="o-step active" data-step="0">🔍</div>
+                <div class="o-step" data-step="1">📚</div>
+                <div class="o-step" data-step="2">🤖</div>
+                <div class="o-step" data-step="3">✨</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
